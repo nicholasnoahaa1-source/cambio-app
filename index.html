@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Câmbio">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<title>Câmbio — Tempo real</title>
+<style>
+:root{
+  --paper:#ffffff; --ink:#000000; --mut:#6b6b6b; --line:#e6e6e6; --surf:#f5f5f5;
+  --on-ink:#ffffff; --on-ink-mut:#9a9a9a; --on-ink-line:rgba(255,255,255,.14);
+  --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
+  --ease:cubic-bezier(.22,1,.36,1); --spring:cubic-bezier(.3,1.45,.5,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--paper);color:var(--ink);font-family:"Geist",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+body{min-height:100dvh;padding:calc(var(--safe-t) + 14px) 0 calc(var(--safe-b) + 110px);overflow-x:hidden}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{padding:0 18px}
+section{scroll-margin-top:20px}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:0 18px;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:11px}
+.brand b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.brand small{font-size:12.5px;color:var(--mut)}
+.ibtn{position:relative;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink);background:var(--paper);border:1px solid var(--line);transition:transform .3s var(--spring)}
+.ibtn:active{transform:scale(.9)}
+.ibtn .badge{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;border-radius:10px;background:var(--ink);color:var(--paper);font-size:11px;font-weight:700;display:none;place-items:center;padding:0 5px;border:2px solid var(--paper)}
+
+.upd{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:13px;margin-bottom:8px}
+.upd b{color:var(--ink);font-weight:500}
+.ring{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center}
+.ring i{width:6px;height:6px;border-radius:50%;background:var(--ink);animation:beat 1.8s infinite}
+.ring.off i{background:transparent;border:1px solid var(--mut);animation:none}
+@keyframes beat{0%{box-shadow:0 0 0 0 rgba(0,0,0,.45)}100%{box-shadow:0 0 0 9px rgba(0,0,0,0)}}
+h1{font-size:40px;line-height:1;font-weight:600;letter-spacing:-.045em;margin-bottom:20px}
+h1 span{font-weight:300;color:var(--mut)}
+h1 .orb{display:inline-block;width:28px;height:28px;vertical-align:-2px;margin-left:6px}
+
+.ticker{background:var(--ink);color:var(--on-ink);overflow:hidden;margin-bottom:22px}
+.tape{display:flex;width:max-content;animation:tape 30s linear infinite}
+.tape .it{display:flex;align-items:center;gap:9px;padding:12px 20px;font-size:13px;white-space:nowrap;border-right:1px solid var(--on-ink-line)}
+.tape .it .p{color:var(--on-ink-mut)}
+.tape .it svg.i{width:14px;height:14px}
+@keyframes tape{to{transform:translateX(-50%)}}
+
+/* coin badges: $ solid, € outline, EUR/USD split */
+.coin{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;font-size:16px;font-weight:600;line-height:1}
+.coin.usd{background:var(--ink);color:var(--paper)}
+.coin.eur{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.coin.x{background:linear-gradient(135deg,var(--ink) 50%,var(--paper) 50%);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.coin.sm{width:28px;height:28px;font-size:12px}
+.ccard.on .coin.usd,.dark .coin.usd,.ticker .coin.usd{background:var(--paper);color:var(--ink)}
+.ccard.on .coin.eur,.dark .coin.eur,.ticker .coin.eur{background:var(--ink);color:var(--paper);box-shadow:inset 0 0 0 1.5px var(--paper)}
+.ticker .coin.x{background:linear-gradient(135deg,var(--paper) 50%,var(--ink) 50%);box-shadow:inset 0 0 0 1.5px var(--paper)}
+
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 18px 6px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.ccard{flex:0 0 82%;scroll-snap-align:center;border-radius:26px;padding:18px;position:relative;overflow:hidden;cursor:pointer;
+  background:var(--paper);color:var(--ink);border:1px solid var(--line);
+  transition:background .5s var(--ease),color .5s var(--ease),border-color .5s,transform .45s var(--spring);opacity:0;animation:rise .8s var(--ease) forwards}
+.ccard:nth-child(2){animation-delay:.09s}
+.ccard.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.ccard:active{transform:scale(.975)}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.ccard .top{display:flex;align-items:center;gap:12px}
+.ccard .top small{display:block;font-size:12.5px;color:var(--mut)}
+.ccard.on .top small,.ccard.on .pl small,.ccard.on .big em{color:var(--on-ink-mut)}
+.ccard .top b{font-size:17px;font-weight:500}
+.ccard .sel{margin-left:auto;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;transition:all .4s var(--spring)}
+.ccard .sel svg.i{width:14px;height:14px;opacity:0;transform:scale(.4);transition:all .4s var(--spring)}
+.ccard.on .sel{border-color:var(--paper);background:var(--paper);color:var(--ink)}
+.ccard.on .sel svg.i{opacity:1;transform:none}
+.ccard .pl{margin-top:24px}
+.ccard .pl small{font-size:13px;color:var(--mut)}
+.ccard .big{font-size:40px;font-weight:600;margin-top:2px;letter-spacing:-.04em}
+.ccard .big em{font-style:normal;font-weight:300;color:var(--mut)}
+.chips{display:flex;gap:8px;margin-top:12px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;padding:5px 10px 5px 8px;border-radius:999px;white-space:nowrap}
+.chip svg.i{width:14px;height:14px}
+.chip.up{background:var(--ink);color:var(--paper)}
+.chip.down{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.25px var(--ink)}
+.ccard.on .chip.up,.dark .chip.up{background:var(--paper);color:var(--ink)}
+.ccard.on .chip.down,.dark .chip.down{color:var(--paper);box-shadow:inset 0 0 0 1.25px var(--paper)}
+.spark{height:92px;margin:10px -18px -18px;position:relative}
+.spark canvas{width:100%;height:100%;display:block}
+
+.sh{margin:34px 0 14px}
+.sh small{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:13px;margin-bottom:4px}
+.sh small svg.i{width:15px;height:15px}
+.sh h2{font-size:24px;font-weight:600;letter-spacing:-.03em}
+
+.panel{border-radius:26px;border:1px solid var(--line);background:var(--paper);overflow:hidden}
+.panel.dark{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+
+.mhead{padding:18px 18px 0;display:flex;justify-content:space-between;align-items:flex-start}
+.mhead .pair{display:flex;gap:10px;align-items:center}
+.mhead .pair b{font-size:15px;font-weight:500}.mhead .pair small{display:block;color:var(--on-ink-mut);font-size:12.5px}
+.mprice{font-size:52px;font-weight:600;letter-spacing:-.05em;padding:16px 18px 0;display:flex;align-items:baseline;gap:8px;overflow:hidden}
+.mprice .c{font-size:20px;font-weight:400;color:var(--on-ink-mut);letter-spacing:0}
+#mNum{display:inline-block}
+.mprice.fu #mNum{animation:fu .9s var(--ease)}.mprice.fd #mNum{animation:fd .9s var(--ease)}
+@keyframes fu{0%{transform:translateY(12px);opacity:.3}100%{transform:none;opacity:1}}
+@keyframes fd{0%{transform:translateY(-12px);opacity:.3}100%{transform:none;opacity:1}}
+.msub{padding:6px 18px 0;display:flex;gap:6px;align-items:center;color:var(--on-ink-mut);font-size:13px}
+.chartwrap{position:relative;height:230px;margin-top:6px;touch-action:pan-y}
+.chartwrap canvas{width:100%;height:100%;display:block}
+.tip{position:absolute;top:4px;transform:translateX(-50%);background:var(--paper);color:var(--mut);border-radius:12px;padding:7px 11px;font-size:12px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
+.tip b{display:block;font-size:15px;color:var(--ink);font-weight:600}
+.seg{display:flex;gap:4px;padding:12px;border-top:1px solid var(--on-ink-line);position:relative}
+.seg .ind{position:absolute;top:12px;bottom:12px;left:0;border-radius:11px;background:var(--paper);transition:transform .5s var(--spring),width .5s var(--spring)}
+.seg button{flex:1;position:relative;z-index:1;background:none;border:0;color:var(--on-ink-mut);font:500 13px "Geist",sans-serif;min-height:40px;border-radius:11px;transition:color .35s var(--ease)}
+.seg button.on{color:var(--ink)}
+.stats{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--on-ink-line)}
+.stats div{padding:14px 18px}.stats div:nth-child(odd){border-right:1px solid var(--on-ink-line)}
+.stats div:nth-child(-n+2){border-bottom:1px solid var(--on-ink-line)}
+.stats small{display:block;color:var(--on-ink-mut);font-size:12.5px;margin-bottom:4px}
+.stats b{font-size:17px;font-weight:500}
+.rbar{padding:16px 18px 20px;border-top:1px solid var(--on-ink-line)}
+.rbar .t{display:flex;justify-content:space-between;font-size:12.5px;color:var(--on-ink-mut);margin-bottom:12px}
+.rbar .track{height:2px;background:var(--on-ink-line);position:relative}
+.rbar .fill{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--paper);transform-origin:left;transition:transform .9s var(--spring)}
+.rbar .knob{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--paper);transform:translate(-50%,-50%);box-shadow:0 0 0 4px var(--ink);transition:left .9s var(--spring)}
+
+.bars{display:flex;align-items:center;justify-content:space-between;gap:10px;height:150px;padding:18px 18px 0;position:relative}
+.bars::before{content:"";position:absolute;left:18px;right:18px;top:calc(50% + 9px);border-top:1px dashed var(--line)}
+.bars .b{flex:1;height:100%;position:relative}
+.bars .b i{position:absolute;left:0;right:0;border-radius:8px;transform:scaleY(0);transition:transform .9s var(--spring)}
+.bars .b i.u{bottom:50%;transform-origin:bottom;background:var(--ink)}
+.bars .b i.d{top:50%;transform-origin:top;background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.bars.show .b i{transform:scaleY(1)}
+.blabels{display:flex;justify-content:space-between;gap:10px;padding:10px 18px 16px}
+.blabels span{flex:1;text-align:center;font-size:12px;color:var(--mut)}
+.wkhead{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 18px 0}
+.wkhead b{font-size:28px;font-weight:600;letter-spacing:-.04em}.wkhead small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--ink)}
+.legend i.o{background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--ink)}
+
+.cv{padding:18px}
+.cv .q{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:13px}
+.cv .amt{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:18px 0 4px}
+.cv .amt span{font-size:22px;color:var(--mut)}
+.cv .amt input{background:none;border:0;outline:none;color:var(--ink);font:600 48px "Geist",sans-serif;width:210px;text-align:center;letter-spacing:-.05em}
+.cv .res{text-align:center;color:var(--mut);font-size:14px}
+.cv .res b{color:var(--ink);font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:2px;margin:24px 0 18px;
+  background:linear-gradient(90deg,var(--ink) var(--p,10%),var(--line) var(--p,10%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.quick{display:flex;gap:8px}
+.quick button{flex:1;background:var(--paper);border:1px solid var(--line);color:var(--ink);font:500 14px "Geist",sans-serif;min-height:44px;border-radius:12px;transition:background .3s var(--ease),color .3s var(--ease),transform .3s var(--spring)}
+.quick button:active{transform:scale(.94)}
+.quick button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.swapbtn{display:flex;align-items:center;gap:6px;background:var(--surf);border:0;color:var(--ink);border-radius:999px;padding:0 12px;min-height:36px;font:500 13px "Geist",sans-serif}
+.swapbtn svg.i{width:15px;height:15px;transition:transform .5s var(--spring)}
+
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{color:var(--mut);font-weight:400;font-size:12px;text-align:left;padding:13px 6px;border-bottom:1px solid var(--line)}
+.tbl th:first-child,.tbl td:first-child{padding-left:14px}
+.tbl th:last-child,.tbl td:last-child{padding-right:14px;text-align:right}
+.tbl td{padding:12px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td.num{font-size:12.5px}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .nm{display:flex;align-items:center;gap:10px}
+.tbl .nm div{line-height:1.2;font-size:13.5px}.tbl .nm small{display:block;color:var(--mut);font-size:11.5px}
+.tbl .chip{font-size:11.5px;padding:3px 7px;gap:3px}.tbl .chip svg.i{display:none}
+
+.feed .row{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);animation:slide .5s var(--ease)}
+.feed .row:last-child{border-bottom:0}
+.feed .row .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center}
+.feed .row .ic.u{background:var(--ink);color:var(--paper)}.feed .row .ic.d{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.feed .row .m{flex:1}.feed .row .m b{font-weight:500;font-size:14px;display:block}.feed .row .m small{color:var(--mut);font-size:12.5px}
+.feed .row .v{text-align:right;font-size:14px;font-weight:500}.feed .row .v small{display:block;font-size:12.5px;color:var(--mut);font-weight:400}
+.feed .empty{padding:24px 16px;color:var(--mut);font-size:13.5px;text-align:center}
+@keyframes slide{from{opacity:0;transform:translateY(-10px)}}
+
+.dock{position:fixed;left:50%;bottom:calc(var(--safe-b) + 14px);transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:24px;z-index:15;background:var(--ink);box-shadow:0 14px 30px -10px rgba(0,0,0,.45)}
+.dock button{position:relative;width:58px;height:46px;border-radius:18px;border:0;background:none;color:var(--on-ink-mut);display:grid;place-items:center;transition:color .35s var(--ease)}
+.dock button.on{color:var(--ink)}
+.dock .ind{position:absolute;top:6px;left:6px;width:58px;height:46px;border-radius:18px;background:var(--paper);transition:transform .5s var(--spring)}
+.dock button svg{position:relative;z-index:1}
+
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .4s;z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:90dvh;overflow:auto;background:var(--paper);border-radius:30px 30px 0 0;padding:10px 20px calc(var(--safe-b) + 26px);transform:translateY(105%);transition:transform .55s var(--ease);z-index:21}
+.open .sheet-bg{opacity:1;pointer-events:auto}.open .sheet{transform:none}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 18px}
+.sheet .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.sheet h3{font-size:28px;font-weight:600;letter-spacing:-.04em}
+.note{color:var(--mut);font-size:13.5px;line-height:1.5}
+.status{display:flex;align-items:center;gap:10px;margin:14px 0 6px;padding:12px 14px;border-radius:14px;background:var(--surf);font-size:13.5px;color:var(--ink)}
+.grp{margin-top:18px;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.glbl{font-size:15px;font-weight:600;margin:26px 2px 10px}
+.field{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;min-height:56px;gap:12px;border-bottom:1px solid var(--line);font-size:15px}
+.field:last-child{border-bottom:0}
+.field .fl{display:flex;align-items:center;gap:12px}
+.field small{display:block;color:var(--mut);font-size:12.5px}
+.field select{background:var(--surf);border:0;color:var(--ink);border-radius:10px;padding:9px 10px;font:500 14px "Geist",sans-serif}
+.toggle{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;transition:background .3s;flex-shrink:0}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--paper);transition:transform .4s var(--spring);box-shadow:0 2px 5px rgba(0,0,0,.25)}
+.toggle:checked{background:var(--ink)}.toggle:checked::after{transform:translateX(20px)}
+.btn{width:100%;border:0;border-radius:16px;min-height:52px;font:600 15px "Geist",sans-serif;background:var(--ink);color:var(--paper);margin-top:14px;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .3s var(--spring)}
+.btn.sec{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.btn:active{transform:scale(.97)}
+.tg{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.tg .fl{display:flex;align-items:center;gap:10px}
+.tg button{background:none;border:0;color:var(--mut);width:44px;height:44px;border-radius:10px;display:grid;place-items:center}
+.tg.done{color:var(--mut)}
+.addt{display:flex;gap:8px;padding:12px}
+.addt select,.addt input{flex:1;min-width:0;background:var(--surf);border:0;color:var(--ink);border-radius:11px;padding:0 10px;min-height:44px;font:500 14px "Geist",sans-serif}
+.addt button{background:var(--ink);border:0;color:var(--paper);border-radius:11px;width:44px;display:grid;place-items:center;flex-shrink:0}
+
+.toast{position:fixed;left:12px;right:12px;top:calc(var(--safe-t) + 10px);background:var(--ink);color:var(--paper);border-radius:22px;padding:13px 14px;display:flex;gap:12px;align-items:center;
+  transform:translateY(-160%) scale(.92);transition:transform .6s var(--spring);z-index:30;box-shadow:0 16px 40px -12px rgba(0,0,0,.5)}
+.toast.show{transform:none}
+.toast .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--paper);color:var(--ink)}
+.toast .ic.d{background:transparent;color:var(--paper);box-shadow:inset 0 0 0 1.5px var(--paper)}
+.toast b{display:block;font-size:14.5px;font-weight:600}.toast span{font-size:13px;color:var(--on-ink-mut)}
+
+.install{margin:0 18px 18px;border-radius:18px;padding:14px;display:none;gap:12px;align-items:center;font-size:13.5px;line-height:1.45;color:var(--mut);background:var(--surf)}
+.install b{color:var(--ink);font-weight:500}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ccard{opacity:1}}
+</style>
+
+</head>
+<body>
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M4 16.5 9.5 11l3.5 3.5L20 7.5"/><path d="M14.5 7.5H20V13"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M4 7.5 9.5 13l3.5-3.5 7 7"/><path d="M14.5 16.5H20V11"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="12" cy="18.5" r=".9"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 4l8.5 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-6v6H5A1.5 1.5 0 0 1 3.5 19v-8.5Z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m7.5 14.5 3-3 2.5 2.5 3.5-4"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3.5 7.5 7 11"/><path d="M3.5 7.5h13"/><path d="m17 13 3.5 3.5L17 20"/><path d="M20.5 16.5h-13"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="17.5" r="1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></symbol>
+  <symbol id="i-vib" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5"/><path d="M8 7.5 12 3.5l4 4"/><path d="M7 11H5.5v9.5h13V11H17"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></symbol>
+</svg>
+
+
+<header>
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#000"/><path d="M9 27c4 0 5-8 9.5-7s5 5 8.5 1 3-9 4-10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="31" cy="11" r="2.6" fill="#fff"/></svg>
+    <div><b>Câmbio</b><small>Cotações em tempo real</small></div>
+  </div>
+  <button class="ibtn" id="bellBtn" aria-label="Alertas"><svg class="i"><use href="#i-bell"/></svg><span class="badge" id="badge"></span></button>
+</header>
+
+<div class="install" id="installHint"><svg class="i" style="color:var(--txt)"><use href="#i-share"/></svg><div>Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b> para instalar e liberar as notificações.</div></div>
+
+<section id="s-home">
+  <div class="wrap">
+    <div class="upd"><span class="ring" id="ring"><i></i></span><span id="updTxt">Conectando…</span></div>
+    <h1>Câmbio<br><span>ao vivo</span><svg class="orb" viewBox="0 0 26 26"><circle cx="13" cy="13" r="11" fill="none" stroke="#000" stroke-width="1.4" stroke-dasharray="2 3"><animateTransform attributeName="transform" type="rotate" from="0 13 13" to="360 13 13" dur="12s" repeatCount="indefinite"/></circle><circle cx="13" cy="13" r="5" fill="#000"/></svg></h1>
+  </div>
+  <div class="ticker"><div class="tape" id="tape"></div></div>
+  <div class="rail" id="rail"></div>
+</section>
+
+<section id="s-chart" class="wrap">
+  <div class="sh"><div class="l"><small><svg class="i"><use href="#i-chart"/></svg>Gráfico</small><h2 id="chartTitle">Dólar / Real</h2></div></div>
+  <div class="panel dark">
+    <div class="mhead">
+      <div class="pair"><span class="coin usd" id="mCoin"><span>$</span></span><div><b id="mPair">USD/BRL</b><small id="mName">Dólar americano</small></div></div>
+      <span class="chip up" id="mChip"><svg class="i"><use href="#i-up"/></svg><span>0,00%</span></span>
+    </div>
+    <div class="mprice num" id="mPrice"><span class="c">R$</span><span id="mNum">0,0000</span></div>
+    <div class="msub"><svg class="i" style="width:14px;height:14px"><use href="#i-clock"/></svg><span id="mSub">—</span></div>
+    <div class="chartwrap" id="chartwrap"><canvas id="chart"></canvas><div class="tip" id="tip"></div></div>
+    <div class="seg" id="ranges"><span class="ind" id="segInd"></span>
+      <button data-r="live" class="on">Ao vivo</button><button data-r="1d">24H</button><button data-r="7">7D</button><button data-r="30">30D</button><button data-r="90">90D</button><button data-r="365">1A</button>
+    </div>
+    <div class="stats">
+      <div><small>Compra</small><b class="num" id="bid">—</b></div>
+      <div><small>Venda</small><b class="num" id="ask">—</b></div>
+      <div><small>Mínima do dia</small><b class="num" id="low">—</b></div>
+      <div><small>Máxima do dia</small><b class="num" id="high">—</b></div>
+    </div>
+    <div class="rbar"><div class="t"><span>Entre a mínima e a máxima de hoje</span><span id="rpct">—</span></div><div class="track"><div class="fill" id="rfill" style="transform:scaleX(.5)"></div><div class="knob" id="rknob" style="left:50%"></div></div></div>
+  </div>
+
+  <div class="sh"><div class="l"><small><svg class="i"><use href="#i-pulse"/></svg>Últimos 7 dias</small><h2>Variação diária</h2></div></div>
+  <div class="panel">
+    <div class="wkhead"><div><b class="num" id="wkTot">—</b><small>Acumulado na semana</small></div><div class="legend"><span><i></i>Alta</span><span><i class="o"></i>Queda</span></div></div>
+    <div class="bars" id="bars"></div>
+    <div class="blabels" id="blabels"></div>
+  </div>
+</section>
+
+<section id="s-conv" class="wrap">
+  <div class="sh"><div class="l"><small><svg class="i"><use href="#i-swap"/></svg>Conversor</small><h2>Quanto vale?</h2></div></div>
+  <div class="panel cv">
+    <div class="q"><span id="cvQ">Valor em dólar</span><button class="swapbtn" id="swap"><svg class="i"><use href="#i-swap"/></svg><span id="swapLbl">USD → BRL</span></button></div>
+    <div class="amt"><span id="cvSym">US$</span><input id="cvIn" class="num" inputmode="decimal" value="100,00"></div>
+    <div class="res">equivale a <b class="num" id="cvOut">—</b></div>
+    <input type="range" id="cvRange" min="0" max="5000" step="10" value="100">
+    <div class="quick" id="quick"></div>
+  </div>
+</section>
+
+<section id="s-market" class="wrap">
+  <div class="sh"><div class="l"><small><svg class="i"><use href="#i-clock"/></svg>Atualizações ao vivo</small><h2>Visão geral</h2></div></div>
+  <div class="panel">
+    <table class="tbl"><thead><tr><th>Par</th><th>Preço</th><th>Hoje</th><th>7D</th></tr></thead><tbody id="tbody"></tbody></table>
+  </div>
+
+  <div class="sh"><div class="l"><small><svg class="i"><use href="#i-list"/></svg>Nesta sessão</small><h2>Movimentos</h2></div></div>
+  <div class="panel feed" id="feed"><div class="empty">Os movimentos aparecem aqui assim que a cotação mudar.</div></div>
+</section>
+
+<nav class="dock" id="dock"><span class="ind" id="dockInd"></span>
+  <button class="on" data-s="s-home" aria-label="Início"><svg class="i"><use href="#i-home"/></svg></button>
+  <button data-s="s-chart" aria-label="Gráfico"><svg class="i"><use href="#i-chart"/></svg></button>
+  <button data-s="s-conv" aria-label="Conversor"><svg class="i"><use href="#i-swap"/></svg></button>
+  <button data-s="s-market" aria-label="Mercado"><svg class="i"><use href="#i-grid"/></svg></button>
+</nav>
+
+<!-- Alerts sheet -->
+<div id="sheetRoot">
+  <div class="sheet-bg" id="sheetBg"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="hd"><h3>Alertas</h3><button class="ibtn" id="closeSheet" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <p class="note">Seja avisado quando o dólar ou o euro subir ou cair.</p>
+    <div class="status" id="permStatus"><svg class="i"><use href="#i-info"/></svg><span id="permNote"></span></div>
+    <button class="btn" id="permBtn"><svg class="i"><use href="#i-bell"/></svg>Ativar notificações</button>
+
+    <div class="grp" style="margin-top:20px">
+      <div class="field"><div class="fl"><span class="coin sm usd"><span>$</span></span>Dólar</div><input type="checkbox" class="toggle" id="aUSD"></div>
+      <div class="field"><div class="fl"><span class="coin sm eur"><span>€</span></span>Euro</div><input type="checkbox" class="toggle" id="aEUR"></div>
+      <div class="field"><div class="fl"><svg class="i"><use href="#i-pulse"/></svg><div>Variação mínima<small>desde o último aviso</small></div></div>
+        <select id="thr"><option value="0.05">0,05%</option><option value="0.1">0,10%</option><option value="0.2">0,20%</option><option value="0.5">0,50%</option><option value="1">1,00%</option></select></div>
+      <div class="field"><div class="fl"><svg class="i"><use href="#i-vib"/></svg>Vibrar</div><input type="checkbox" class="toggle" id="vib"></div>
+    </div>
+
+    <div class="glbl">Preço-alvo</div>
+    <div class="grp" style="margin-top:0">
+      <div id="targets"></div>
+      <div class="addt">
+        <select id="tCur"><option value="USD">USD</option><option value="EUR">EUR</option></select>
+        <select id="tDir"><option value="above">acima de</option><option value="below">abaixo de</option></select>
+        <input id="tVal" inputmode="decimal" placeholder="5,60">
+        <button id="tAdd" aria-label="Adicionar"><svg class="i"><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <button class="btn sec" id="testBtn">Enviar notificação de teste</button>
+    <p class="note" style="margin-top:16px">O iPhone pausa apps web em segundo plano, então os alertas chegam enquanto o app está aberto ou foi usado há pouco. Para avisos com o app totalmente fechado, é preciso um servidor de push.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><div class="ic" id="toastIc"></div><div><b id="toastT"></b><span id="toastB"></span></div></div>
+
+<script>
+const API='https://economia.awesomeapi.com.br/json';
+const POLL_MS=15000;
+const META={
+  USD:{sym:'$',cls:'usd',name:'Dólar americano',short:'Dólar',pre:'US$',color:'#f5a524'},
+  EUR:{sym:'€',cls:'eur',name:'Euro',short:'Euro',pre:'€',color:'#8b8cff'}
+};
+const $=id=>document.getElementById(id);
+const fmt=(n,d=4)=>(+n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const parseBR=s=>parseFloat(String(s).replace(/\./g,'').replace(',','.'))||0;
+const icon=(id,cls='i')=>`<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+const chip=pct=>`<span class="chip ${pct>=0?'up':'down'}">${icon(pct>=0?'up':'down')}<span>${pct>=0?'+':'−'}${fmt(Math.abs(pct),2)}%</span></span>`;
+const coin=(c,sm)=>c==='X'?`<span class="coin x${sm?' sm':''}" aria-hidden="true"></span>`:`<span class="coin ${META[c].cls}${sm?' sm':''}" aria-hidden="true">${META[c].sym}</span>`;
+
+const S={
+  cur:'USD', range:'live', quotes:{}, live:{USD:[],EUR:[]}, series:[], lastFetch:0,
+  cfg:Object.assign({USD:true,EUR:true,thr:0.1,vib:true,targets:[],lastNotified:{}},JSON.parse(localStorage.getItem('cfg')||'{}')),
+  flip:false, shown:0
+};
+const save=()=>localStorage.setItem('cfg',JSON.stringify(S.cfg));
+
+/* ---------- PWA ---------- */
+let swReg=null;
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(/iPhone|iPad/.test(navigator.userAgent)&&!standalone) $('installHint').style.display='flex';
+
+/* ---------- Data ---------- */
+const cache={};
+async function getSeries(c,r){
+  const key=c+r;
+  if(cache[key]&&Date.now()-cache[key].at<120000) return cache[key].d;
+  const url=r==='1d'?`${API}/${c}-BRL/60`:`${API}/daily/${c}-BRL/${r}`;
+  try{
+    const j=await (await fetch(url)).json();
+    let d=j.map(x=>({t:+x.timestamp*1000,v:+x.bid})).sort((a,b)=>a.t-b.t);
+    if(r==='1d'){const cut=Date.now()-864e5;const f=d.filter(p=>p.t>=cut);if(f.length>3)d=f}
+    cache[key]={at:Date.now(),d};
+  }catch{ if(!cache[key]) cache[key]={at:0,d:[]} }
+  return cache[key].d;
+}
+async function fetchLast(){
+  try{
+    const j=await (await fetch(`${API}/last/USD-BRL,EUR-BRL?t=${Date.now()}`)).json();
+    for(const c of ['USD','EUR']){
+      const q=j[c+'BRL']; if(!q) continue;
+      const prev=S.quotes[c];
+      const o={bid:+q.bid,ask:+q.ask,high:+q.high,low:+q.low,pct:+q.pctChange,ts:+q.timestamp*1000};
+      S.quotes[c]=o;
+      const L=S.live[c];
+      if(!L.length||L[L.length-1].v!==o.bid) L.push({t:Date.now(),v:o.bid});
+      if(L.length>400) L.shift();
+      if(prev&&prev.bid!==o.bid) onTick(c,prev.bid,o.bid);
+      checkAlerts(c,o.bid);
+    }
+    S.lastFetch=Date.now(); setLive(true); render();
+    if(S.range==='live') loadMain(false);
+  }catch(e){setLive(false)}
+}
+async function seedLive(){
+  await Promise.all(['USD','EUR'].map(async c=>{
+    try{
+      const j=await (await fetch(`${API}/${c}-BRL/20`)).json();
+      S.live[c]=j.map(x=>({t:+x.timestamp*1000,v:+x.bid})).reverse().concat(S.live[c]);
+    }catch{}
+  }));
+}
+async function loadMain(anim=true){
+  const c=S.cur,r=S.range;
+  let d=r==='live'?S.live[c].slice():(await getSeries(c,r)).slice();
+  const q=S.quotes[c]; if(r!=='live'&&q&&d.length) d.push({t:Date.now(),v:q.bid});
+  if(c!==S.cur||r!==S.range) return;
+  main.set(d,anim);
+}
+
+/* ---------- Render ---------- */
+function setLive(ok){$('ring').classList.toggle('off',!ok);if(!ok)$('updTxt').innerHTML='<b>Sem conexão.</b> Tentando de novo em 15 s'}
+setInterval(()=>{if(!S.lastFetch)return;const s=Math.round((Date.now()-S.lastFetch)/1000);$('updTxt').innerHTML=`Última atualização: <b>${s<5?'agora':'há '+s+' s'}</b>`},1000);
+
+function cross(){
+  const u=S.quotes.USD,e=S.quotes.EUR; if(!u||!e) return null;
+  return {bid:e.bid/u.bid,pct:((1+e.pct/100)/(1+u.pct/100)-1)*100};
+}
+
+function buildRail(){
+  $('rail').innerHTML=['USD','EUR'].map(c=>`
+    <div class="ccard${c===S.cur?' on':''}" data-c="${c}" style="--ac:${META[c].color}">
+      <div class="top">${coin(c)}<div><small>${c}/BRL</small><b>${META[c].name}</b></div><span class="sel">${icon('tick')}</span></div>
+      <div class="pl"><small>Preço</small><div class="big num" id="cb${c}">R$ —</div></div>
+      <div class="chips" id="cc${c}"></div>
+      <div class="spark"><canvas id="sp${c}"></canvas></div>
+    </div>`).join('');
+  $('rail').querySelectorAll('.ccard').forEach(el=>el.onclick=()=>selectCur(el.dataset.c));
+}
+
+function render(){
+  const x=cross();
+  // ticker
+  const items=[['USD','USD/BRL',S.quotes.USD],['EUR','EUR/BRL',S.quotes.EUR],['X','EUR/USD',x]].filter(i=>i[2]);
+  const one=items.map(([c,l,q])=>`<div class="it">${coin(c,true)}<span>${l}</span><span class="p num">${fmt(q.bid,4)}</span>${icon(q.pct>=0?'up':'down')}<span class="num">${q.pct>=0?'+':'−'}${fmt(Math.abs(q.pct),2)}%</span></div>`).join('');
+  $('tape').innerHTML=one+one+one+one;
+  // cards
+  for(const c of ['USD','EUR']){
+    const q=S.quotes[c]; if(!q) continue;
+    const [i,f]=fmt(q.bid,4).split(',');
+    $('cb'+c).innerHTML=`R$ ${i},${f.slice(0,2)}<em>${f.slice(2)}</em>`;
+    $('cc'+c).innerHTML=chip(q.pct)+'<span style="font-size:12.5px;opacity:.6">hoje</span>';
+  }
+  const q=S.quotes[S.cur]; if(!q) return;
+  animateNumber(q.bid);
+  const up=q.pct>=0;
+  $('mChip').className='chip '+(up?'up':'down');
+  $('mChip').innerHTML=icon(up?'up':'down')+`<span>${up?'+':'−'}${fmt(Math.abs(q.pct),2)}% hoje</span>`;
+  $('bid').textContent='R$ '+fmt(q.bid);$('ask').textContent='R$ '+fmt(q.ask);
+  $('low').textContent='R$ '+fmt(q.low);$('high').textContent='R$ '+fmt(q.high);
+  const p=Math.max(0,Math.min(1,q.high>q.low?(q.bid-q.low)/(q.high-q.low):.5));
+  $('rknob').style.left=p*100+'%';$('rfill').style.transform=`scaleX(${p})`;$('rpct').textContent=Math.round(p*100)+'%';
+  $('mSub').textContent='Cotação de '+new Date(q.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  renderTable(); convert();
+}
+
+async function renderTable(){
+  const x=cross();
+  const w={};
+  for(const c of ['USD','EUR']){const d=cache[c+'7']?.d; if(d&&d.length>1&&S.quotes[c]) w[c]=(S.quotes[c].bid-d[0].v)/d[0].v*100}
+  const wx=(w.USD!=null&&w.EUR!=null)?((1+w.EUR/100)/(1+w.USD/100)-1)*100:null;
+  const rows=[['USD','Dólar','USD',S.quotes.USD,w.USD,'R$ '],['EUR','Euro','EUR',S.quotes.EUR,w.EUR,'R$ '],['X','Euro/Dólar','EUR/USD',x,wx,'US$ ']];
+  $('tbody').innerHTML=rows.filter(r=>r[3]).map((r,i)=>`<tr><td><div class="nm">${coin(r[0],true)}<div>${r[1]}<small>${r[2]}</small></div></div></td>
+    <td class="num">${r[0]==='X'?'$':'R$'} ${fmt(r[3].bid,r[0]==='X'?4:3)}</td><td>${chip(r[3].pct)}</td><td>${r[4]!=null?chip(r[4]):'—'}</td></tr>`).join('');
+}
+
+function animateNumber(to){
+  const from=S.shown||to,t0=performance.now(),dur=900;
+  cancelAnimationFrame(animateNumber.raf);
+  const step=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,4);
+    $('mNum').textContent=fmt(from+(to-from)*e);
+    if(k<1)animateNumber.raf=requestAnimationFrame(step);else S.shown=to};
+  animateNumber.raf=requestAnimationFrame(step);
+}
+
+function onTick(c,a,b){
+  const up=b>a,pct=(b-a)/a*100;
+  if(c===S.cur){const el=$('mPrice');el.classList.remove('fu','fd');void el.offsetWidth;el.classList.add(up?'fu':'fd')}
+  const feed=$('feed'); feed.querySelector('.empty')?.remove();
+  const row=document.createElement('div');row.className='row';
+  row.innerHTML=`<span class="ic ${up?'u':'d'}">${icon(up?'up':'down')}</span>
+    <div class="m"><b>${META[c].short} ${up?'subiu':'caiu'}</b><small>${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</small></div>
+    <div class="v num">R$ ${fmt(b)}<small>${up?'+':'−'}${fmt(Math.abs(pct),3)}%</small></div>`;
+  feed.prepend(row); while(feed.children.length>10) feed.lastChild.remove();
+}
+
+/* ---------- Charts ---------- */
+function makeChart(canvas,opts){
+  const ctx=canvas.getContext('2d');
+  const o={data:[],from:null,prog:1,morph:1,scrub:null,pulse:0,pad:opts.pad||18,top:opts.top||28,bot:opts.bot||12,grid:opts.grid,color:opts.color,glow:opts.glow??14};
+  let W,H;
+  function size(){const d=devicePixelRatio||1;W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+  addEventListener('resize',size);size();
+  function project(d){
+    let mn=Infinity,mx=-Infinity;d.forEach(p=>{mn=Math.min(mn,p.v);mx=Math.max(mx,p.v)});
+    const pd=(mx-mn)*.15||mx*.001;mn-=pd;mx+=pd;
+    return d.map((q,i)=>({x:i/(d.length-1)*(W-o.pad*2)+o.pad,y:H-o.bot-(q.v-mn)/(mx-mn)*(H-o.bot-o.top),q}));
+  }
+  function path(p){ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],m=(a.x+b.x)/2;ctx.bezierCurveTo(m,a.y,m,b.y,b.x,b.y)}}
+  function frame(){
+    o.prog=Math.min(1,o.prog+.022);o.pulse+=.045;
+    ctx.clearRect(0,0,W,H);
+    const d=o.data;
+    if(d.length<2){ctx.fillStyle='#9a9a9a';ctx.font='13px Geist, sans-serif';ctx.textAlign='center';ctx.fillText('Carregando…',W/2,H/2);return}
+    const p=project(d),e=1-Math.pow(1-o.prog,3);
+    const col=o.color||'#000000';
+    if(o.grid){
+      ctx.strokeStyle=col==='#ffffff'?'rgba(255,255,255,.07)':'rgba(0,0,0,.06)';ctx.lineWidth=1;
+      for(let i=1;i<5;i++){const x=W*i/5;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+      ctx.setLineDash([2,5]);ctx.strokeStyle=col==='#ffffff'?'rgba(255,255,255,.3)':'rgba(0,0,0,.25)';ctx.beginPath();ctx.moveTo(0,p[0].y);ctx.lineTo(W,p[0].y);ctx.stroke();ctx.setLineDash([]);
+    }
+    ctx.save();ctx.beginPath();ctx.rect(0,0,o.pad+(W-o.pad*2)*e+2,H);ctx.clip();
+    path(p);ctx.lineTo(p[p.length-1].x,H);ctx.lineTo(p[0].x,H);ctx.closePath();
+    const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,col+'33');g.addColorStop(1,col+'00');ctx.fillStyle=g;ctx.fill();
+    path(p);ctx.strokeStyle=col;ctx.lineWidth=opts.lw||2;ctx.lineJoin='round';ctx.shadowColor=col;ctx.shadowBlur=o.glow;ctx.stroke();ctx.shadowBlur=0;
+    ctx.restore();
+    if(e>=1&&o.scrub==null){
+      const l=p[p.length-1],k=(o.pulse%2.4)/2.4;
+      ctx.fillStyle=col;ctx.globalAlpha=.35*(1-k);ctx.beginPath();ctx.arc(l.x,l.y,4+k*12,0,7);ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(l.x,l.y,4,0,7);ctx.fill();
+    }
+    if(o.scrub!=null&&opts.tip){
+      let i=Math.round((o.scrub-o.pad)/(W-o.pad*2)*(p.length-1));i=Math.max(0,Math.min(p.length-1,i));
+      const q=p[i];
+      ctx.strokeStyle=col+'66';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(q.x,0);ctx.lineTo(q.x,H);ctx.stroke();
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(q.x,q.y,5,0,7);ctx.fill();
+      opts.tip(q,d[0].v,Math.max(64,Math.min(W-64,q.x)));
+    } else if(opts.tipHide) opts.tipHide();
+  }
+  return {o,frame,size,set(d,anim){o.data=d;if(anim)o.prog=0}};
+}
+const main=makeChart($('chart'),{grid:true,lw:2.2,color:'#ffffff',glow:0,
+  tip(q,first,x){const t=$('tip'),dt=new Date(q.q.t),daily=S.range!=='live'&&S.range!=='1d',dv=(q.q.v-first)/first*100;
+    t.style.opacity=1;t.style.left=x+'px';
+    t.innerHTML=`<b class="num">R$ ${fmt(q.q.v)}</b>${daily?dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'short'}):dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}, ${dv>=0?'+':'−'}${fmt(Math.abs(dv),2)}%`},
+  tipHide(){$('tip').style.opacity=0}});
+let sparks={};
+(function loop(){main.frame();for(const k in sparks)sparks[k].frame();requestAnimationFrame(loop)})();
+
+const cw=$('chartwrap'),sx=ev=>{const r=cw.getBoundingClientRect();return (ev.touches?ev.touches[0]:ev).clientX-r.left};
+cw.addEventListener('touchstart',e=>{main.o.scrub=sx(e);navigator.vibrate?.(4)},{passive:true});
+cw.addEventListener('touchmove',e=>main.o.scrub=sx(e),{passive:true});
+cw.addEventListener('touchend',()=>main.o.scrub=null);
+cw.addEventListener('mousemove',e=>main.o.scrub=sx(e));cw.addEventListener('mouseleave',()=>main.o.scrub=null);
+
+async function loadSparks(){
+  for(const c of ['USD','EUR']){
+    if(!sparks[c]) sparks[c]=makeChart($('sp'+c),{pad:0,top:16,bot:4,lw:1.8,glow:0});
+    sparks[c].o.color=c===S.cur?'#ffffff':'#000000';
+    const d=(await getSeries(c,'1d')).slice(); const q=S.quotes[c]; if(q&&d.length) d.push({t:Date.now(),v:q.bid});
+    sparks[c].set(d,!sparks[c].o.data.length);
+  }
+}
+
+/* weekly bars */
+async function renderBars(){
+  const c=S.cur;
+  const d=(await getSeries(c,'8')); if(c!==S.cur||d.length<2) return;
+  const ch=[];for(let i=1;i<d.length;i++) ch.push({t:d[i].t,p:(d[i].v-d[i-1].v)/d[i-1].v*100});
+  const last=ch.slice(-7),mx=Math.max(...last.map(x=>Math.abs(x.p)))||1;
+  const tot=(d[d.length-1].v-d[Math.max(0,d.length-8)].v)/d[Math.max(0,d.length-8)].v*100;
+  $('wkTot').textContent=(tot>=0?'+':'−')+fmt(Math.abs(tot),2)+'%';
+  const bars=$('bars');bars.classList.remove('show');
+  bars.innerHTML=last.map((x,i)=>`<div class="b"><i class="${x.p>=0?'u':'d'}" style="height:${Math.max(6,Math.abs(x.p)/mx*48)}%;transition-delay:${i*.06}s"></i></div>`).join('');
+  $('blabels').innerHTML=last.map(x=>`<span>${new Date(x.t).toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')}</span>`).join('');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>bars.classList.add('show')));
+}
+
+/* ---------- Controls ---------- */
+function selectCur(c){
+  S.cur=c;
+  document.querySelectorAll('.ccard').forEach(x=>{x.classList.toggle('on',x.dataset.c===c);if(x.dataset.c===c)$('rail').scrollTo({left:x.offsetLeft-($('rail').clientWidth-x.offsetWidth)/2,behavior:'smooth'})});
+  const m=META[c];
+  $('mCoin').className='coin '+m.cls;$('mCoin').textContent=m.sym;
+  for(const k in sparks) sparks[k].o.color=k===c?'#ffffff':'#000000';
+  $('mPair').textContent=c+'/BRL';$('mName').textContent=m.name;$('chartTitle').textContent=m.short+' / Real';
+  S.shown=S.quotes[c]?.bid*.996;render();main.set([],true);loadMain(true);renderBars();
+}
+$('ranges').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  S.range=b.dataset.r;document.querySelectorAll('#ranges button').forEach(x=>x.classList.toggle('on',x===b));moveSeg();loadMain(true)};
+function moveSeg(){const b=document.querySelector('#ranges button.on'),i=$('segInd');i.style.width=b.offsetWidth+'px';i.style.transform=`translateX(${b.offsetLeft}px)`}
+addEventListener('resize',moveSeg);
+
+/* dock */
+function setDock(id){[...document.querySelectorAll('#dock button')].forEach((b,i)=>{b.classList.toggle('on',b.dataset.s===id);if(b.dataset.s===id)$('dockInd').style.transform=`translateX(${i*62}px)`})}
+$('dock').onclick=e=>{const b=e.target.closest('button');if(!b)return;$(b.dataset.s).scrollIntoView({behavior:'smooth'})};
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)setDock(en.target.id)}),{rootMargin:'-45% 0px -50% 0px'});
+['s-home','s-chart','s-conv','s-market'].forEach(id=>io.observe($(id)));
+
+/* converter */
+const QUICK=[50,100,500,1000];
+function convert(){
+  const q=S.quotes[S.cur];if(!q)return;const m=META[S.cur];
+  $('cvSym').textContent=S.flip?'R$':m.pre;
+  $('swapLbl').textContent=S.flip?`BRL → ${S.cur}`:`${S.cur} → BRL`;
+  $('cvQ').textContent=S.flip?'Valor em reais':`Valor em ${m.short.toLowerCase()}`;
+  const v=parseBR($('cvIn').value);
+  $('cvOut').textContent=S.flip?`${m.pre} ${fmt(v/q.bid,2)}`:`R$ ${fmt(v*q.bid,2)}`;
+  const r=$('cvRange');r.style.setProperty('--p',Math.min(100,v/r.max*100)+'%');r.value=Math.min(v,r.max);
+  $('quick').innerHTML=QUICK.map(n=>`<button data-v="${n}" class="${n===v?'on':''}">${S.flip?'R$':m.pre==='US$'?'$':m.pre}${n>=1000?n/1000+'k':n}</button>`).join('');
+}
+$('cvIn').addEventListener('input',convert);
+$('cvIn').addEventListener('blur',()=>{$('cvIn').value=fmt(parseBR($('cvIn').value),2)});
+$('cvRange').addEventListener('input',e=>{$('cvIn').value=fmt(+e.target.value,2);convert()});
+$('quick').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('cvIn').value=fmt(+b.dataset.v,2);convert()};
+let rot=0;$('swap').onclick=()=>{S.flip=!S.flip;rot+=180;$('swap').querySelector('svg').style.transform=`rotate(${rot}deg)`;convert()};
+
+/* ---------- Alerts ---------- */
+function checkAlerts(c,v){
+  const cf=S.cfg,m=META[c];
+  if(cf[c]){
+    const ref=cf.lastNotified[c];
+    if(ref==null){cf.lastNotified[c]=v;save()}
+    else{const pct=(v-ref)/ref*100;
+      if(Math.abs(pct)>=cf.thr){const up=pct>0;
+        notify(`${m.short} ${up?'subiu':'caiu'} ${fmt(Math.abs(pct),2)}%`,`Agora R$ ${fmt(v)}, antes R$ ${fmt(ref)}`,up);
+        cf.lastNotified[c]=v;save()}}
+  }
+  cf.targets.forEach(t=>{
+    if(t.cur!==c||t.done)return;
+    if((t.dir==='above'&&v>=t.val)||(t.dir==='below'&&v<=t.val)){
+      t.done=true;save();renderTargets();
+      notify(`${m.short} ${t.dir==='above'?'passou de':'ficou abaixo de'} R$ ${fmt(t.val,2)}`,`Preço-alvo atingido: R$ ${fmt(v)}`,t.dir==='above',true);
+    }
+  });
+}
+function notify(title,body,up,target){
+  showToast(title,body,up,target);
+  if(S.cfg.vib)navigator.vibrate?.([70,40,70]);
+  if('Notification' in window&&Notification.permission==='granted'){
+    const opt={body,icon:'icon-192.png',badge:'icon-192.png',tag:'cambio-'+Date.now()};
+    (swReg?swReg.showNotification(title,opt):Promise.reject()).catch(()=>{try{new Notification(title,opt)}catch{}});
+  }
+}
+let toastT;
+function showToast(t,b,up,target){
+  $('toastT').textContent=t;$('toastB').textContent=b;
+  const ic=$('toastIc');ic.innerHTML=icon(target?'target':up?'up':'down');ic.className='ic'+(up?'':' d');
+  $('toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('show'),4500);
+}
+$('toast').onclick=()=>$('toast').classList.remove('show');
+
+function updatePerm(){
+  const has='Notification' in window,p=has?Notification.permission:'unsupported';
+  $('permBtn').style.display=p==='default'?'flex':'none';
+  const st=$('permStatus');
+  st.querySelector('use').setAttribute('href',p==='granted'?'#i-check':'#i-info');
+  $('permNote').textContent=p==='granted'?'Notificações ativadas neste aparelho.'
+    :p==='denied'?'Notificações bloqueadas. Libere em Ajustes › Notificações › Câmbio.'
+    :!has?'Instale o app na Tela de Início para liberar as notificações no iPhone.'
+    :'As notificações ainda não foram ativadas.';
+}
+$('permBtn').onclick=async()=>{if('Notification' in window)await Notification.requestPermission();updatePerm()};
+$('testBtn').onclick=()=>notify('Dólar subiu 0,25%','Teste: agora R$ '+fmt(S.quotes.USD?.bid||5.5),true);
+
+function bindCfg(){
+  [['aUSD','USD'],['aEUR','EUR'],['vib','vib']].forEach(([id,k])=>{const el=$(id);el.checked=S.cfg[k];el.onchange=()=>{S.cfg[k]=el.checked;save()}});
+  $('thr').value=String(S.cfg.thr);$('thr').onchange=()=>{S.cfg.thr=+$('thr').value;S.cfg.lastNotified={};save()};
+}
+function renderTargets(){
+  const T=S.cfg.targets;
+  $('targets').innerHTML=T.map((t,i)=>`<div class="tg${t.done?' done':''}"><div class="fl">${coin(t.cur,true)}<span>${t.dir==='above'?'Acima de':'Abaixo de'} <b class="num">R$ ${fmt(t.val,2)}</b>${t.done?' (atingido)':''}</span></div><button data-i="${i}" aria-label="Remover">${icon('x')}</button></div>`).join('');
+  const active=T.filter(t=>!t.done).length,b=$('badge');b.textContent=active;b.style.display=active?'grid':'none';
+}
+$('targets').onclick=e=>{const b=e.target.closest('button');if(b){S.cfg.targets.splice(+b.dataset.i,1);save();renderTargets()}};
+$('tAdd').onclick=()=>{const val=parseBR($('tVal').value);if(!val)return;
+  S.cfg.targets.push({cur:$('tCur').value,dir:$('tDir').value,val,done:false});save();renderTargets();$('tVal').value=''};
+const openSheet=o=>$('sheetRoot').classList.toggle('open',o);
+$('bellBtn').onclick=()=>{updatePerm();openSheet(true)};$('sheetBg').onclick=$('closeSheet').onclick=()=>openSheet(false);
+
+/* ---------- Boot ---------- */
+buildRail();bindCfg();renderTargets();moveSeg();setDock('s-home');
+(async()=>{
+  await seedLive();await fetchLast();loadMain(true);
+  await Promise.all([getSeries('USD','7'),getSeries('EUR','7')]);renderTable();
+  loadSparks();renderBars();
+  setInterval(fetchLast,POLL_MS);setInterval(loadSparks,120000);
+})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchLast()});
+</script>
+</body>
+</html>
