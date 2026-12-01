@@ -1,0 +1,58 @@
+name: Alertas de câmbio
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Enviar uma notificação de teste
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cambio-alerts
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Carregar estado anterior
+        run: |
+          git fetch -q origin alert-state 2>/dev/null && git show origin/alert-state:state.json > "$RUNNER_TEMP/state.json" || echo '{}' > "$RUNNER_TEMP/state.json"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependências
+        run: npm install --prefix server --no-audit --no-fund --silent
+
+      - name: Conferir cotação e avisar
+        id: run
+        env:
+          VAPID_PUBLIC: ${{ secrets.VAPID_PUBLIC }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          PUSH_CODE: ${{ secrets.PUSH_CODE }}
+          STATE_FILE: ${{ runner.temp }}/state.json
+          TEST: ${{ inputs.test }}
+        run: node server/alerts.mjs
+
+      - name: Salvar estado
+        if: steps.run.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/st" && cd "$RUNNER_TEMP/st"
+          git init -q -b alert-state
+          cp "$RUNNER_TEMP/state.json" .
+          git add state.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Atualizar estado dos alertas'
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" alert-state

@@ -366,7 +366,18 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
       </div>
     </div>
     <button class="btn sec" id="testBtn">Enviar notificação de teste</button>
-    <p class="note" style="margin-top:16px">O iPhone pausa apps web em segundo plano, então os alertas chegam enquanto o app está aberto ou foi usado há pouco. Para avisos com o app totalmente fechado, é preciso um servidor de push.</p>
+
+    <div class="glbl">Com o app fechado</div>
+    <div class="grp" style="margin-top:0;padding:16px">
+      <p class="note">Um servidor confere o dólar e o euro a cada 5 minutos, mais ou menos, e avisa no iPhone mesmo com o app fechado. Ele usa as mesmas regras desta tela.</p>
+      <div class="status" id="pushStatus" style="margin-bottom:0"><svg class="i"><use href="#i-info"/></svg><span id="pushNote"></span></div>
+      <button class="btn" id="pushBtn">Gerar código de ativação</button>
+      <div id="pushBox" style="display:none">
+        <textarea id="pushCode" readonly rows="4" style="width:100%;margin-top:14px;border:0;border-radius:12px;background:var(--surf);padding:12px;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--ink);resize:none;word-break:break-all"></textarea>
+        <button class="btn sec" id="pushCopy">Copiar código</button>
+        <p class="note" style="margin-top:10px">Envie esse código no chat do Claude para ativar. Se mudar as regras acima, gere e envie um código novo.</p>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -667,7 +678,7 @@ function notify(title,body,up,target){
   showToast(title,body,up,target);
   if(S.cfg.vib)navigator.vibrate?.([70,40,70]);
   if('Notification' in window&&Notification.permission==='granted'){
-    const opt={body,icon:'icon-192.png',badge:'icon-192.png',tag:'cambio-'+Date.now()};
+    const opt={body,icon:'icon-192.png',badge:'icon-192.png',tag:'cambio-'+(title.startsWith('Euro')?'EUR':'USD')};
     (swReg?swReg.showNotification(title,opt):Promise.reject()).catch(()=>{try{new Notification(title,opt)}catch{}});
   }
 }
@@ -689,7 +700,38 @@ function updatePerm(){
     :!has?'Instale o app na Tela de Início para liberar as notificações no iPhone.'
     :'As notificações ainda não foram ativadas.';
 }
-$('permBtn').onclick=async()=>{if('Notification' in window)await Notification.requestPermission();updatePerm()};
+$('permBtn').onclick=async()=>{if('Notification' in window)await Notification.requestPermission();updatePerm();updatePush()};
+/* ---------- Push com o app fechado ---------- */
+const VAPID_PUBLIC='BA03kyhQNVEnq5mzWWzip7NBCOE0tAZydw_V2xsLSctlhc-AhhW528yeMyaBKeI8gDFLumKquHbRe1XdEYPqfvM';
+const b64u2u8=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+const serverCfg=()=>JSON.stringify({USD:S.cfg.USD,EUR:S.cfg.EUR,thr:S.cfg.thr,targets:S.cfg.targets.filter(t=>!t.done).map(({cur,dir,val})=>({cur,dir,val}))});
+function updatePush(){
+  const ok='serviceWorker' in navigator&&'PushManager' in window;
+  const granted='Notification' in window&&Notification.permission==='granted';
+  let msg;
+  if(!ok) msg='Instale o app na Tela de Início para usar alertas com o app fechado.';
+  else if(!granted) msg='Ative as notificações acima primeiro.';
+  else if(!S.cfg.pushCfg) msg='Ainda não ativado neste iPhone.';
+  else if(S.cfg.pushCfg!==serverCfg()) msg='Você mudou as regras. Gere e envie um código novo.';
+  else msg='Código gerado. Depois de enviado, os alertas chegam com o app fechado.';
+  $('pushNote').textContent=msg;
+  $('pushBtn').disabled=!ok||!granted;$('pushBtn').style.opacity=(!ok||!granted)?.4:1;
+}
+$('pushBtn').onclick=async()=>{
+  try{
+    const reg=swReg||await navigator.serviceWorker.ready;
+    const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u2u8(VAPID_PUBLIC)});
+    const cfg=serverCfg();
+    const code='CAMBIO1:'+btoa(unescape(encodeURIComponent(JSON.stringify({s:sub.toJSON(),c:JSON.parse(cfg)}))));
+    $('pushCode').value=code;$('pushBox').style.display='block';
+    S.cfg.pushCfg=cfg;save();updatePush();
+  }catch(e){$('pushNote').textContent='Não foi possível ativar: '+e.message}
+};
+$('pushCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('pushCode').value)}catch{$('pushCode').select();document.execCommand('copy')}
+  $('pushCopy').textContent='Copiado';setTimeout(()=>$('pushCopy').textContent='Copiar código',2000);
+};
+
 $('testBtn').onclick=()=>notify('Dólar subiu 0,25%','Teste: agora R$ '+fmt(S.quotes.USD?.bid||5.5),true);
 
 function bindCfg(){
@@ -705,7 +747,7 @@ $('targets').onclick=e=>{const b=e.target.closest('button');if(b){S.cfg.targets.
 $('tAdd').onclick=()=>{const val=parseBR($('tVal').value);if(!val)return;
   S.cfg.targets.push({cur:$('tCur').value,dir:$('tDir').value,val,done:false});save();renderTargets();$('tVal').value=''};
 const openSheet=o=>$('sheetRoot').classList.toggle('open',o);
-$('bellBtn').onclick=()=>{updatePerm();openSheet(true)};$('sheetBg').onclick=$('closeSheet').onclick=()=>openSheet(false);
+$('bellBtn').onclick=()=>{updatePerm();updatePush();openSheet(true)};$('sheetBg').onclick=$('closeSheet').onclick=()=>openSheet(false);
 
 /* ---------- Boot ---------- */
 buildRail();bindCfg();renderTargets();moveSeg();setDock('s-home');
