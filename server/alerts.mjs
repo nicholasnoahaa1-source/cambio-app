@@ -40,9 +40,28 @@ async function send(title, body, tag) {
   }
 }
 
-const r = await fetch(`https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL?t=${Date.now()}`);
-if (!r.ok) { console.error('Cotação indisponível:', r.status); process.exit(0); }
-const q = await r.json();
+// Fonte principal: AwesomeAPI (a mesma do app). Se bloquear (429), usa o Yahoo Finance.
+async function getQuotes() {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(`https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL?t=${Date.now()}`);
+      if (r.ok) { const j = await r.json(); if (j.USDBRL && j.EURBRL) { console.log('Fonte: AwesomeAPI'); return j; } }
+      console.log('AwesomeAPI respondeu', r.status);
+    } catch (e) { console.log('AwesomeAPI falhou:', e.message); }
+    await new Promise(res => setTimeout(res, 3000));
+  }
+  const q = {};
+  for (const c of ['USD', 'EUR']) {
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${c}BRL=X?interval=1m&range=1d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (!r.ok) throw new Error(`Yahoo respondeu ${r.status}`);
+    const m = (await r.json()).chart.result[0].meta;
+    q[c + 'BRL'] = { bid: m.regularMarketPrice };
+  }
+  console.log('Fonte: Yahoo Finance');
+  return q;
+}
+let q;
+try { q = await getQuotes(); } catch (e) { console.error('Cotação indisponível:', e.message); process.exit(0); }
 
 if (TEST === 'true') {
   const v = +q.USDBRL.bid;
