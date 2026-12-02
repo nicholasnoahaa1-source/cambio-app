@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<title>Câmbio — Widget para iPhone</title>
+<style>
+:root{--paper:#fff;--ink:#000;--mut:#6b6b6b;--line:#e6e6e6;--surf:#f5f5f5;--spring:cubic-bezier(.3,1.45,.5,1)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"Geist",-apple-system,system-ui,sans-serif;background:var(--paper);color:var(--ink);padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 40px);max-width:560px;margin:0 auto;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+a.back{color:var(--mut);font-size:14px;text-decoration:none;display:inline-block;min-height:44px;line-height:44px}
+h1{font-size:38px;line-height:1.02;font-weight:600;letter-spacing:-.045em;margin:6px 0 10px}
+h1 span{font-weight:300;color:var(--mut)}
+p.lead{color:var(--mut);font-size:15px;line-height:1.5;margin-bottom:26px}
+/* preview of the medium widget */
+.wg{background:var(--ink);color:var(--paper);border-radius:24px;padding:16px;display:grid;grid-template-columns:1fr 1px 1fr;gap:14px;margin-bottom:30px;box-shadow:0 20px 40px -20px rgba(0,0,0,.5)}
+.wg .sep{background:rgba(255,255,255,.14)}
+.wg .h{display:flex;align-items:center;gap:7px}
+.wg .c{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#fff;color:#000}
+.wg .c.o{background:#000;color:#fff;box-shadow:inset 0 0 0 1.5px #fff}
+.wg small{display:block;color:#9a9a9a;font-size:10px}.wg b{font-size:13px;font-weight:600}
+.wg .p{font-size:26px;font-weight:600;letter-spacing:-.04em;margin-top:6px}.wg .p i{font-style:normal;font-weight:300;color:#9a9a9a;font-size:16px}.wg .p em{font-style:normal;font-size:12px;color:#9a9a9a;font-weight:400;letter-spacing:0}
+.wg .ch{display:inline-block;font-size:11px;font-weight:600;border-radius:9px;padding:3px 7px;margin-top:4px;background:#fff;color:#000}
+.wg .ch.d{background:none;color:#fff;box-shadow:inset 0 0 0 1px #fff}
+.wg svg{display:block;width:100%;height:34px;margin-top:6px}
+.wg .ft{grid-column:1/-1;color:#9a9a9a;font-size:10px;display:flex;align-items:center;gap:5px}
+.wg .ft::before{content:"";width:6px;height:6px;border-radius:3px;background:#fff}
+ol{list-style:none;counter-reset:s}
+ol li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+ol li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:600;font-size:15px}
+ol li b{display:block;font-size:16px;font-weight:600;margin:5px 0 4px}
+ol li p{color:var(--mut);font-size:14px;line-height:1.5}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:16px;font:600 15px "Geist",sans-serif;background:var(--ink);color:var(--paper);margin-top:12px;text-decoration:none;transition:transform .3s var(--spring)}
+.btn.sec{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.btn:active{transform:scale(.97)}
+textarea{width:100%;height:120px;margin-top:12px;border:0;border-radius:12px;background:var(--surf);padding:12px;font:11px/1.4 ui-monospace,Menlo,monospace;color:var(--ink);resize:none}
+.tip{background:var(--surf);border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.5;color:var(--mut);margin-top:8px}
+.tip b{color:var(--ink);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="back" href="./">‹ Voltar ao app</a>
+<h1>Widget<br><span>para iPhone</span></h1>
+<p class="lead">Dólar e euro na Tela de Início e na Tela Bloqueada, com mini-gráfico das últimas horas. Funciona pelo Scriptable, um app gratuito feito para widgets.</p>
+
+<div class="wg" aria-label="Prévia do widget médio">
+  <div><div class="h"><span class="c">$</span><div><small>USD/BRL</small><b>Dólar</b></div></div>
+    <div class="p" id="pU">R$ —</div><span class="ch" id="cU">—</span>
+    <svg viewBox="0 0 132 34" preserveAspectRatio="none"><path id="sU" fill="none" stroke="#fff" stroke-width="2"/></svg></div>
+  <div class="sep"></div>
+  <div><div class="h"><span class="c o">€</span><div><small>EUR/BRL</small><b>Euro</b></div></div>
+    <div class="p" id="pE">R$ —</div><span class="ch" id="cE">—</span>
+    <svg viewBox="0 0 132 34" preserveAspectRatio="none"><path id="sE" fill="none" stroke="#fff" stroke-width="2"/></svg></div>
+  <div class="ft">Prévia com a cotação de agora</div>
+</div>
+
+<ol>
+  <li><div><b>Instale o Scriptable</b><p>É gratuito, da App Store.</p>
+    <a class="btn sec" href="https://apps.apple.com/app/scriptable/id1405459188">Abrir na App Store</a></div></li>
+  <li><div><b>Copie o script</b><p>Ele já vem pronto. Não precisa mudar nada.</p>
+    <button class="btn" id="copy">Copiar script</button>
+    <textarea id="code" readonly aria-label="Script do widget">Carregando…</textarea></div></li>
+  <li><div><b>Cole no Scriptable</b><p>Abra o Scriptable, toque em <b>+</b>, cole o script e toque no título para renomear para <b>Câmbio</b>. Toque em ▶ para ver a prévia e em <b>Done</b>.</p></div></li>
+  <li><div><b>Adicione o widget</b><p>Na Tela de Início, segure num espaço vazio, toque em <b>Editar</b> e <b>Adicionar Widget</b>, escolha <b>Scriptable</b> e o tamanho. Depois segure o widget, toque em <b>Editar Widget</b> e em <b>Script</b> escolha <b>Câmbio</b>.</p></div></li>
+</ol>
+<div class="tip"><b>Só o euro no widget pequeno:</b> em Editar Widget, escreva <b>EUR</b> no campo Parameter.<br><b>Tela Bloqueada:</b> também funciona. Adicione um widget do Scriptable ali e escolha o script Câmbio.<br><b>Atualização:</b> o iPhone decide a frequência, normalmente a cada 5 a 15 minutos.</div>
+
+<script>
+const fmt=(n,d)=>n.toFixed(d).replace('.',',');
+fetch('widget/cambio-widget.js?v='+Date.now()).then(r=>r.text()).then(t=>document.getElementById('code').value=t);
+document.getElementById('copy').onclick=async e=>{
+  const b=e.currentTarget,t=document.getElementById('code');
+  try{await navigator.clipboard.writeText(t.value)}catch{t.select();document.execCommand('copy')}
+  b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar script',2000);
+};
+(async()=>{
+  try{
+    const API='https://economia.awesomeapi.com.br/json';
+    const last=await (await fetch(API+'/last/USD-BRL,EUR-BRL')).json();
+    for(const[c,k] of [['USD','U'],['EUR','E']]){
+      const q=last[c+'BRL'],v=+q.bid,p=+q.pctChange,[i,f]=fmt(v,4).split(',');
+      document.getElementById('p'+k).innerHTML=`<em>R$ </em>${i},${f.slice(0,2)}<i>${f.slice(2)}</i>`;
+      const ch=document.getElementById('c'+k);ch.textContent=`${p>=0?'▲ +':'▼ −'}${fmt(Math.abs(p),2)}%`;ch.className='ch'+(p>=0?'':' d');
+      const h=(await (await fetch(`${API}/${c}-BRL/40`)).json()).map(x=>+x.bid).reverse();h.push(v);
+      const mn=Math.min(...h),mx=Math.max(...h)||1,r=(mx-mn)||1;
+      document.getElementById('s'+k).setAttribute('d',h.map((y,j)=>`${j?'L':'M'}${(j/(h.length-1)*130+1).toFixed(1)} ${(30-(y-mn)/r*26).toFixed(1)}`).join(' '));
+    }
+  }catch{}
+})();
+</script>
+</body>
+</html>
