@@ -40,24 +40,36 @@ async function send(title, body, tag) {
   }
 }
 
-// Fonte principal: AwesomeAPI (a mesma do app). Se bloquear (429), usa o Yahoo Finance.
-async function getQuotes() {
-  for (let i = 0; i < 2; i++) {
-    try {
-      const r = await fetch(`https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL?t=${Date.now()}`);
-      if (r.ok) { const j = await r.json(); if (j.USDBRL && j.EURBRL) { console.log('Fonte: AwesomeAPI'); return j; } }
-      console.log('AwesomeAPI respondeu', r.status);
-    } catch (e) { console.log('AwesomeAPI falhou:', e.message); }
-    await new Promise(res => setTimeout(res, 3000));
-  }
-  const q = {};
-  for (const c of ['USD', 'EUR']) {
+// Consulta AwesomeAPI e Yahoo Finance ao mesmo tempo e usa, para cada moeda,
+// a cotação mais recente. (A AwesomeAPI para de atualizar à noite; o Yahoo não.)
+async function awesome() {
+  const r = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL');
+  if (!r.ok) throw new Error(`AwesomeAPI respondeu ${r.status}`);
+  const j = await r.json(), out = {};
+  for (const c of ['USD', 'EUR']) out[c] = { bid: +j[c + 'BRL'].bid, ts: +j[c + 'BRL'].timestamp * 1000, src: 'AwesomeAPI' };
+  return out;
+}
+async function yahoo() {
+  const out = {};
+  await Promise.all(['USD', 'EUR'].map(async c => {
     const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${c}BRL=X?interval=1m&range=1d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
     if (!r.ok) throw new Error(`Yahoo respondeu ${r.status}`);
     const m = (await r.json()).chart.result[0].meta;
-    q[c + 'BRL'] = { bid: m.regularMarketPrice };
+    out[c] = { bid: m.regularMarketPrice, ts: m.regularMarketTime * 1000, src: 'Yahoo' };
+  }));
+  return out;
+}
+async function getQuotes() {
+  const [a, y] = await Promise.allSettled([awesome(), yahoo()]);
+  if (a.status === 'rejected') console.log(a.reason.message);
+  if (y.status === 'rejected') console.log(y.reason.message);
+  const A = a.value || {}, Y = y.value || {}, q = {};
+  for (const c of ['USD', 'EUR']) {
+    const best = [A[c], Y[c]].filter(x => x && x.bid > 0).sort((p, n) => n.ts - p.ts)[0];
+    if (!best) throw new Error('nenhuma fonte respondeu');
+    q[c + 'BRL'] = best;
+    console.log(`Fonte ${c}: ${best.src} (${new Date(best.ts).toLocaleTimeString('pt-BR')})`);
   }
-  console.log('Fonte: Yahoo Finance');
   return q;
 }
 let q;
